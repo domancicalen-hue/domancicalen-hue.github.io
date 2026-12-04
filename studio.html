@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Allura&family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Caveat:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600&family=Dancing+Script:wght@500;600;700&family=EB+Garamond:wght@500;600;700&family=Great+Vibes&family=Libre+Baskerville:wght@400;700&family=Lora:wght@500;600;700&family=Montserrat:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@500;600;700&family=Raleway:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="./styles-20261204-06.css?v=20261204-06" />
+    <link rel="stylesheet" href="./styles-20261204-07.css?v=20261204-07" />
     <script type="module" crossorigin src="./assets/index-B5Qt9EMX.js"></script>
   </head>
   <body>
@@ -33,15 +33,16 @@
       <section class="workspace">
         <div id="mediaSection" class="preview-panel panel">
           <div class="panel-heading">
-            <div><span class="section-kicker">ANTEPRIMA</span><h2>Video</h2></div>
-            <span id="videoMeta" class="muted">Nessun video caricato</span>
+            <div><span class="section-kicker">ANTEPRIMA</span><h2>Media</h2></div>
+            <span id="videoMeta" class="muted">Nessun media caricato</span>
           </div>
           <div class="canvas-wrap" id="canvasWrap">
             <canvas id="previewCanvas" width="1080" height="1920"></canvas>
-            <div class="empty-state" id="emptyState"><div class="empty-icon">✦</div><strong>Carica un video per iniziare</strong><span>L’anteprima apparirà qui</span></div>
+            <div class="empty-state" id="emptyState"><div class="empty-icon">✦</div><strong>Carica un video o una foto</strong><span>La foto verrà animata, mentre testo e firma resteranno fermi</span></div>
           </div>
           <div class="preview-actions">
             <label class="upload-button primary"><span>＋</span> Carica video<input id="videoInput" type="file" accept="video/*" /></label>
+            <label class="upload-button secondary"><span>＋</span> Carica foto<input id="imageInput" type="file" accept="image/jpeg,image/png,image/webp" /></label>
             <button id="playButton" class="button secondary" disabled>▶ Anteprima</button>
             <button id="exportButton" class="button accent" disabled>Esporta MP4</button>
           </div>
@@ -180,6 +181,6 @@ But because staying hurt more.</textarea>
       </section>
     </main>
     <video id="sourceVideo" playsinline crossorigin="anonymous"></video>
-    <script type="module" src="./app-20261204-06.js?v=20261204-06"></script>
+    <script type="module" src="./app-20261204-07.js?v=20261204-07"></script>
   </body>
 </html>
