@@ -41,7 +41,6 @@ const controls = {
   align: $('alignSelect'),
   shadow: $('shadowInput'),
   glow: $('glowInput'),
-  sparkle: $('sparkleInput'),
   overlayColor: $('overlayColorInput'),
   overlayOpacity: $('overlayOpacityInput'),
   backdrop: $('backdropSelect'),
@@ -104,6 +103,18 @@ let ffmpegInstance = null;
 let ffmpegLoadPromise = null;
 const MP4_TIMEOUT_MS = 120000;
 let lastTextSelection = { start: 0, end: 0 };
+const exportProgressUi = {
+  panel: $('exportProgress'),
+  phase: $('exportPhase'),
+  percent: $('exportPercent'),
+  bar: $('exportProgressBar'),
+  elapsed: $('exportElapsed'),
+  eta: $('exportEta'),
+};
+let exportStartedAt = 0;
+let exportProgressValue = 0;
+let exportPhaseValue = 'Preparazione export…';
+let exportProgressTimer = null;
 
 function withTimeout(promise, milliseconds, message) {
   let timeoutId;
@@ -119,6 +130,42 @@ function setMessage(text, type = '') {
   el.className = `message ${type}`;
 }
 
+function formatClock(seconds) {
+  const safeSeconds = Math.max(0, Math.floor(Number(seconds) || 0));
+  return `${String(Math.floor(safeSeconds / 60)).padStart(2, '0')}:${String(safeSeconds % 60).padStart(2, '0')}`;
+}
+
+function updateExportProgress(percent, phase = exportPhaseValue) {
+  if (!exportProgressUi.panel) return;
+  exportProgressValue = Math.max(0, Math.min(100, Number(percent) || 0));
+  exportPhaseValue = phase;
+  const elapsed = exportStartedAt ? (performance.now() - exportStartedAt) / 1000 : 0;
+  const eta = exportProgressValue > 1 ? elapsed * (100 - exportProgressValue) / exportProgressValue : null;
+  exportProgressUi.phase.textContent = exportPhaseValue;
+  exportProgressUi.percent.textContent = `${Math.round(exportProgressValue)}%`;
+  exportProgressUi.bar.style.width = `${exportProgressValue}%`;
+  exportProgressUi.elapsed.textContent = formatClock(elapsed);
+  exportProgressUi.eta.textContent = eta === null || !Number.isFinite(eta) ? '—' : formatClock(eta);
+}
+
+function startExportProgress() {
+  if (!exportProgressUi.panel) return;
+  exportStartedAt = performance.now();
+  exportProgressValue = 0;
+  exportPhaseValue = 'Preparazione export…';
+  exportProgressUi.panel.hidden = false;
+  updateExportProgress(0, exportPhaseValue);
+  clearInterval(exportProgressTimer);
+  exportProgressTimer = setInterval(() => updateExportProgress(exportProgressValue, exportPhaseValue), 1000);
+}
+
+function finishExportProgress(success) {
+  if (!exportProgressUi.panel) return;
+  clearInterval(exportProgressTimer);
+  updateExportProgress(success ? 100 : exportProgressValue, success ? 'MP4 pronto. Download completato.' : 'Export non completato.');
+  if (success) setTimeout(() => { exportProgressUi.panel.hidden = true; }, 3500);
+}
+
 async function getFFmpeg() {
   if (ffmpegInstance) return ffmpegInstance;
   if (ffmpegLoadPromise) return ffmpegLoadPromise;
@@ -131,6 +178,7 @@ async function getFFmpeg() {
     const ffmpeg = new FFmpeg();
     ffmpeg.on('progress', ({ progress }) => {
       setMessage(`Conversione MP4 in corso… ${Math.round(progress * 100)}%`);
+      updateExportProgress(70 + progress * 30, 'Conversione MP4 in corso…');
     });
     const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm';
     const workerSource = await fetch(new URL('ffmpeg/worker.js', document.baseURI)).then((response) => {
@@ -158,7 +206,7 @@ async function getFFmpeg() {
   return ffmpegLoadPromise;
 }
 
-async function convertToMp4(webmBlob) {
+async function convertToMp4(webmBlob, durationSeconds = null) {
   const [{ fetchFile }] = await Promise.all([
     import('https://esm.sh/@ffmpeg/util@0.12.2'),
   ]);
@@ -168,6 +216,9 @@ async function convertToMp4(webmBlob) {
     ? 'scale=-2:1280:flags=fast_bilinear'
     : 'scale=1280:-2:flags=fast_bilinear';
   const scaleArgs = ['-vf', scaleFilter];
+  const durationArgs = Number.isFinite(Number(durationSeconds)) && Number(durationSeconds) > 0
+    ? ['-t', String(Number(durationSeconds))]
+    : [];
   const attempts = [
     ['H.264 + AAC · 720p', [...scaleArgs, '-c:v', 'libx264', '-preset', 'ultrafast', '-tune', 'zerolatency', '-crf', '28', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '96k']],
     ['MPEG-4 + AAC · 720p', [...scaleArgs, '-c:v', 'mpeg4', '-q:v', '7', '-c:a', 'aac', '-b:a', '96k']],
@@ -181,6 +232,8 @@ async function convertToMp4(webmBlob) {
       await ffmpeg.exec([
         '-i', 'poetry-input.webm',
         ...codecArgs,
+        ...durationArgs,
+        '-shortest',
         '-movflags', '+faststart',
         'poetry-output.mp4',
       ]);
@@ -239,7 +292,9 @@ async function exportNativeMp4(finalDuration, audioStream) {
     drawFrame(getTextProgress(elapsed), getOutroAlpha(elapsed, finalDuration), elapsed / finalDuration);
     await videoSource.add(elapsed, 1 / fps, { keyFrame: index === 0 || index % (fps * 2) === 0 });
     if (index % fps === 0) {
-      setMessage(`Creazione MP4 nativa… ${Math.round((elapsed / finalDuration) * 100)}%`);
+      const nativeProgress = Math.round((elapsed / finalDuration) * 100);
+      setMessage(`Creazione MP4 nativa… ${nativeProgress}%`);
+      updateExportProgress(nativeProgress, 'Creazione MP4 nativa…');
     }
     const remainingFrameTime = (1000 / fps) - (performance.now() - frameStartedAt);
     if (remainingFrameTime > 0) {
@@ -247,6 +302,9 @@ async function exportNativeMp4(finalDuration, audioStream) {
     }
   }
   video.pause();
+  // Chiudere la traccia live prima del finalize evita che l’audio continui
+  // oltre la durata video e faccia fallire o deformi il file MP4.
+  if (audioTrack?.readyState === 'live') audioTrack.stop();
   await output.finalize();
   if (!target.buffer) throw new Error('Mediabunny non ha prodotto un buffer MP4.');
   return new Blob([target.buffer], { type: 'video/mp4' });
@@ -350,7 +408,7 @@ function applyPreset(name) {
   updateLabels();
   saveSettings();
   syncPresetButtons(name);
-  if (state.loaded && !state.playing) drawFrame(0.55);
+  if (state.loaded && !state.playing) drawStaticPreview();
   setMessage(name === 'reset' ? 'Impostazioni base ripristinate.' : `Preset “${name}” applicato.`, 'good');
 }
 
@@ -434,7 +492,7 @@ function insertScreenBreak() {
   saveSettings();
   updateLabels();
   setMessage('Nuova schermata inserita nel punto selezionato.', 'good');
-  if (state.loaded && !state.playing) drawFrame(0.55);
+  if (state.loaded && !state.playing) drawStaticPreview();
 }
 
 function updateLabels() {
@@ -499,7 +557,15 @@ function getStartDelay() {
 
 function getTextProgress(elapsed) {
   const startDelay = getStartDelay();
-  if (elapsed < startDelay) return null;
+  const configuredEnd = startDelay + Math.max(0.1, state.duration);
+  const finalDuration = getFinalDuration();
+  const outroClearance = Math.min(1.8, Math.max(1.2, finalDuration * 0.06));
+  const cleanOutroStart = Math.max(startDelay + 0.1, finalDuration - outroClearance);
+  const sourceDuration = Number(video.duration) || state.sourceDuration;
+  const textEnd = sourceDuration > 0 ? Math.min(configuredEnd, cleanOutroStart) : configuredEnd;
+  // Dopo la durata impostata non restituiamo più progresso 1: null fa sì che
+  // drawFrame smetta di disegnare il testo invece di lasciarlo fino all'outro.
+  if (elapsed < startDelay || elapsed >= textEnd) return null;
   return Math.min(1, Math.max(0, (elapsed - startDelay) / Math.max(0.1, state.duration)));
 }
 
@@ -588,12 +654,12 @@ controls.screenDuration.addEventListener('change', () => {
   controls.duration.value = String(Math.min(Number(controls.duration.max) || 30, total));
   updateLabels();
   saveSettings();
-  if (!state.playing) drawFrame(0.55);
+  if (!state.playing) drawStaticPreview();
 });
 controls.duration.addEventListener('change', () => {
   updateLabels();
   saveSettings();
-  if (!state.playing) drawFrame(0.55);
+  if (!state.playing) drawStaticPreview();
 });
 
 xQuickInput.addEventListener('input', () => {
@@ -617,7 +683,7 @@ controls.align.addEventListener('change', () => {
   applyAlignmentAnchor();
   updateLabels();
   saveSettings();
-  if (!state.playing) drawFrame(0.55);
+  if (!state.playing) drawStaticPreview();
 });
 
 document.querySelectorAll('.preset-button').forEach((button) => {
@@ -642,7 +708,7 @@ function activateMedia(type, width, height, label) {
   $('playButton').disabled = false;
   $('exportButton').disabled = false;
   setMessage(type === 'video' ? 'Video pronto. Regola il testo e premi Anteprima.' : 'Foto pronta. Scegli un movimento e premi Anteprima.', 'good');
-  drawFrame(0.55);
+  drawStaticPreview();
 }
 
 $('videoInput').addEventListener('change', (event) => {
@@ -968,13 +1034,16 @@ function drawText(progress, overlayAlpha = 1) {
     'outline-black': '#0a0810',
     'outline-pink': '#ff72bf',
     'outline-blue': '#75e8ff',
+    'outline-teal': '#62e2da',
+    'outline-coral': '#ff8d78',
+    'double-outline': '#62e2da',
     'neon-pink': '#ff59c7',
     'neon-blue': '#55e8ff',
     'block-shadow': '#09070e',
   }[style];
   if (outlineColor) {
     ctx.lineJoin = 'round';
-    ctx.lineWidth = style === 'block-shadow' ? fontSize * 0.16 : fontSize * 0.08;
+    ctx.lineWidth = style === 'block-shadow' ? fontSize * 0.16 : style === 'double-outline' ? fontSize * 0.09 : fontSize * 0.08;
     ctx.strokeStyle = outlineColor;
     if (style === 'neon-pink' || style === 'neon-blue') {
       ctx.shadowColor = outlineColor;
@@ -1011,7 +1080,17 @@ function drawText(progress, overlayAlpha = 1) {
           ctx.scale(textScale, textScale);
           ctx.translate(-segmentCenter, -(y + offsetY));
         }
-        if (outlineColor) ctx.strokeText(segment, segmentX, y + offsetY);
+        if (outlineColor) {
+          if (style === 'double-outline') {
+            ctx.save();
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = fontSize * 0.18;
+            ctx.strokeStyle = '#09070e';
+            ctx.strokeText(segment, segmentX, y + offsetY);
+            ctx.restore();
+          }
+          ctx.strokeText(segment, segmentX, y + offsetY);
+        }
         ctx.fillText(segment, segmentX, y + offsetY);
         ctx.restore();
       };
@@ -1027,29 +1106,12 @@ function drawText(progress, overlayAlpha = 1) {
     }
     y += lineHeight;
   }
-  if (controls.sparkle.checked) {
-    ctx.save();
-    ctx.globalAlpha = alpha * 0.72;
-    ctx.fillStyle = controls.color.value;
-    for (let index = 0; index < 16; index += 1) {
-      const seed = Math.sin(index * 91.17 + pageIndex * 13.7) * 43758.5453;
-      const random = seed - Math.floor(seed);
-      const sx = edgePadding + random * (canvas.width - edgePadding * 2);
-      const sy = edgePadding + ((random * 1.73) % 1) * (canvas.height - edgePadding * 2);
-      const size = 1.5 + ((index + progress * 8) % 3);
-      ctx.globalAlpha = alpha * (0.18 + (((index * 17) % 7) / 10));
-      ctx.fillRect(sx, sy, size, size);
-      if (index % 4 === 0) {
-        ctx.fillRect(sx - size * 1.8, sy + size / 2, size * 4.6, 1);
-        ctx.fillRect(sx + size / 2, sy - size * 1.8, 1, size * 4.6);
-      }
-    }
-    ctx.restore();
-  }
   if (signatureText && isLastPage) {
     const signatureSpeed = Number(controls.signatureSpeed.value);
-    const signatureDuration = Math.min(0.28, Math.max(0.12, 0.22 / Math.max(0.1, signatureSpeed)));
-    const signatureReveal = Math.min(1, Math.max(0, (progress - textRevealEnd) / signatureDuration) * signatureSpeed);
+    const signatureDuration = Math.min(0.32, Math.max(0.12, 0.22 / Math.max(0.1, signatureSpeed)));
+    const signatureDurationProgress = signatureDuration / Math.max(0.1, state.duration);
+    const signatureStart = Math.min(0.72, Math.max(0.35, textRevealEnd - signatureDurationProgress * 0.25));
+    const signatureReveal = Math.min(1, Math.max(0, (progress - signatureStart) / Math.max(0.02, signatureDurationProgress)) * signatureSpeed);
     ctx.save();
     ctx.font = `500 ${signatureFontSize}px "${controls.signatureFont.value}", cursive`;
     ctx.textAlign = controls.align.value;
@@ -1095,6 +1157,15 @@ function drawFrame(progress, overlayAlpha = 1, motionProgress = 0) {
   if (progress !== null) drawText(progress, overlayAlpha);
 }
 
+function drawStaticPreview() {
+  if (!state.loaded) return;
+  const sampleElapsed = Math.min(
+    Math.max(0.12, getStartDelay() + Math.max(0.12, state.duration * 0.12)),
+    Math.max(0.12, getFinalDuration() * 0.24),
+  );
+  drawFrame(getTextProgress(sampleElapsed), 1, sampleElapsed / Math.max(0.1, getFinalDuration()));
+}
+
 function loop() {
   if (!state.playing) return;
   const elapsed = (performance.now() - state.startedAt) / 1000;
@@ -1102,7 +1173,9 @@ function loop() {
   keepSourceVideoRunning(elapsed, finalDuration);
   drawFrame(getTextProgress(elapsed), getOutroAlpha(elapsed, finalDuration), elapsed / finalDuration);
   if (elapsed >= finalDuration) {
-    stopPreview();
+    // Il frame finale è già stato disegnato senza testo quando la durata è
+    // terminata: non ridisegnare il primo frame sopra l’outro.
+    stopPreview({ resetFrame: false });
     return;
   }
   requestAnimationFrame(loop);
@@ -1121,7 +1194,7 @@ function startPreview() {
   loop();
 }
 
-function stopPreview() {
+function stopPreview({ resetFrame = true } = {}) {
   state.playing = false;
   video.pause();
   if (state.ambientAudio) {
@@ -1129,7 +1202,7 @@ function stopPreview() {
     state.ambientAudio.currentTime = 0;
   }
   $('playButton').textContent = '▶ Anteprima';
-  if (state.loaded) drawFrame(getTextProgress(0));
+  if (state.loaded && resetFrame) drawFrame(getTextProgress(0));
 }
 
 async function exportVideo() {
@@ -1137,8 +1210,10 @@ async function exportVideo() {
   const button = $('exportButton');
   const originalCanvasSize = { width: canvas.width, height: canvas.height };
   let exportCanvasResized = false;
+  let exportSucceeded = false;
   button.disabled = true;
   button.textContent = 'Esportazione…';
+  startExportProgress();
   setMessage('Sto creando il video nel browser. Non chiudere questa scheda.');
   try {
     const finalDuration = getFinalDuration();
@@ -1147,7 +1222,8 @@ async function exportVideo() {
     canvas.width = exportWidth;
     canvas.height = exportHeight;
     exportCanvasResized = true;
-    drawFrame(0.55);
+    updateExportProgress(10, 'Preparazione formato video…');
+    drawStaticPreview();
     let audioStream;
     try {
       if (!state.audioContext) {
@@ -1171,31 +1247,40 @@ async function exportVideo() {
     } catch (error) {
       audioStream = null;
     }
+    const hasAudioTrack = Boolean(audioStream?.getAudioTracks?.().length);
     try {
-      setMessage('Creazione MP4 nativa…');
+      setMessage(hasAudioTrack ? 'Creazione MP4 nativa con audio…' : 'Creazione MP4 nativa…');
+      updateExportProgress(18, hasAudioTrack ? 'Codifica MP4 con audio…' : 'Codifica MP4…');
       const mp4Blob = await withTimeout(
-        exportNativeMp4(finalDuration, audioStream),
+        exportNativeMp4(finalDuration, hasAudioTrack ? audioStream : null),
         MP4_TIMEOUT_MS,
         'L’encoder MP4 nativo ha superato il tempo massimo.',
       );
       downloadBlob(mp4Blob, `poetry-video-${Date.now()}.mp4`);
-      setMessage('Video MP4 esportato correttamente. Elaborazione solo nel browser.', 'good');
-      return;
-    } catch (nativeError) {
-      console.warn('Export MP4 nativo con audio non riuscito, provo senza audio', nativeError);
-    }
-    try {
-      setMessage('Creazione MP4 nativa senza audio…');
-      const mp4Blob = await withTimeout(
-        exportNativeMp4(finalDuration, null),
-        MP4_TIMEOUT_MS,
-        'L’encoder MP4 nativo ha superato il tempo massimo.',
-      );
-      downloadBlob(mp4Blob, `poetry-video-${Date.now()}.mp4`);
-      setMessage('Video MP4 esportato correttamente. Audio non supportato da questo browser.', 'good');
+      updateExportProgress(100, 'MP4 pronto. Download completato.');
+      setMessage('Video MP4 esportato correttamente.', 'good');
+      exportSucceeded = true;
       return;
     } catch (nativeVideoError) {
-      console.warn('Export MP4 nativo senza audio non riuscito, uso il percorso di compatibilità', nativeVideoError);
+      console.warn('Export MP4 nativo non riuscito, uso il percorso di compatibilità', nativeVideoError);
+    }
+    if (!hasAudioTrack) {
+      try {
+        setMessage('Secondo tentativo MP4 senza audio…');
+        updateExportProgress(24, 'Seconda codifica MP4…');
+        const mp4Blob = await withTimeout(
+          exportNativeMp4(finalDuration, null),
+          MP4_TIMEOUT_MS,
+          'L’encoder MP4 nativo ha superato il tempo massimo.',
+        );
+        downloadBlob(mp4Blob, `poetry-video-${Date.now()}.mp4`);
+        updateExportProgress(100, 'MP4 pronto. Download completato.');
+        setMessage('Video MP4 esportato correttamente senza audio.', 'good');
+        exportSucceeded = true;
+        return;
+      } catch (nativeVideoError) {
+        console.warn('Export MP4 nativo senza audio non riuscito, uso il percorso di compatibilità', nativeVideoError);
+      }
     }
     const stream = canvas.captureStream(24);
     if (audioStream?.getAudioTracks()?.length) stream.addTrack(audioStream.getAudioTracks()[0]);
@@ -1221,7 +1306,8 @@ async function exportVideo() {
     const tick = () => {
       const elapsed = (performance.now() - started) / 1000;
       keepSourceVideoRunning(elapsed, finalDuration);
-      const textProgress = Math.min(1, elapsed / state.duration);
+      updateExportProgress(Math.min(68, (elapsed / finalDuration) * 68), 'Registrazione video…');
+      const textProgress = getTextProgress(elapsed);
       drawFrame(textProgress, getOutroAlpha(elapsed, finalDuration), elapsed / finalDuration);
       if (elapsed >= finalDuration) {
         video.pause();
@@ -1236,13 +1322,15 @@ async function exportVideo() {
     const webmBlob = new Blob(chunks, { type: mime });
     try {
       setMessage('Video creato. Conversione locale in MP4…');
+      updateExportProgress(70, 'Conversione locale in MP4…');
       const mp4Blob = await withTimeout(
-        convertToMp4(webmBlob),
+        convertToMp4(webmBlob, finalDuration),
         MP4_TIMEOUT_MS,
         'La conversione MP4 ha superato il tempo massimo.',
       );
       downloadBlob(mp4Blob, `poetry-video-${Date.now()}.mp4`);
       setMessage('Video MP4 esportato correttamente. Il file è stato elaborato solo nel browser.', 'good');
+      exportSucceeded = true;
     } catch (conversionError) {
       console.error('Conversione MP4 non riuscita', conversionError);
       if (ffmpegInstance) {
@@ -1257,11 +1345,12 @@ async function exportVideo() {
     console.error(error);
     setMessage('Esportazione non riuscita in questo browser. Prova Chrome o Edge.', 'error');
   } finally {
+    finishExportProgress(exportSucceeded);
     state.ambientAudio?.pause();
     if (exportCanvasResized) {
       canvas.width = originalCanvasSize.width;
       canvas.height = originalCanvasSize.height;
-      drawFrame(0.55);
+      drawStaticPreview();
     }
     button.disabled = false;
     button.textContent = 'Esporta video';
