@@ -119,6 +119,7 @@ button, input, textarea, select { font: inherit; }
   font: 600 12px 'DM Sans';
   cursor: pointer;
 }
+.sync-link { display: inline-flex; align-items: center; text-decoration: none; }
 
 .workspace {
   display: grid;
