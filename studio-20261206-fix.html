@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Allura&family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Caveat:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600&family=Dancing+Script:wght@500;600;700&family=EB+Garamond:wght@500;600;700&family=Great+Vibes&family=Libre+Baskerville:wght@400;700&family=Lora:wght@500;600;700&family=Montserrat:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@500;600;700&family=Raleway:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=20261206-03" />
+    <link rel="stylesheet" href="/styles.css?v=20261206-02" />
   </head>
   <body>
     <main class="app-shell">
@@ -55,9 +55,7 @@
               <div><label class="field-label">Altezza <output id="yQuickValue">72%</output></label><input id="yQuickInput" type="range" min="10" max="90" value="72" aria-label="Regolazione altezza" /></div>
             </div>
           </section>
-          <details class="mobile-collapsible creative-dock-section" open>
-            <summary class="settings-summary"><span><strong>Atmosfera, audio ed export</strong><small>Impostazioni avanzate</small></span><b>＋</b></summary>
-            <div class="creative-dock">
+          <div class="creative-dock">
             <div class="advanced-box">
               <div class="advanced-heading"><span class="field-label">Atmosfera</span><small>Tinta e profondità</small></div>
               <div class="control-grid two compact-grid">
@@ -86,8 +84,7 @@
               <details class="help-guide"><summary aria-label="Come usare le voci">?</summary><div><strong>Come usare una voce</strong><ol><li>Scrivi il testo nel servizio scelto e genera la voce.</li><li>Scarica il file audio.</li><li>Importalo qui con “Importa audio”.</li><li>Prima di pubblicare, verifica i diritti d’uso della voce e del servizio.</li></ol><small>ElevenLabs è un’opzione premium. Gli altri servizi possono avere limiti, pubblicità o condizioni diverse.</small></div></details>
             </div>
             <div class="export-box"><div class="advanced-heading"><span class="field-label">Formato export</span><small>Preset social</small></div><select id="exportFormatSelect"><option value="vertical">Verticale 9:16 · TikTok / Reels / Shorts</option><option value="square">Quadrato 1:1 · Feed</option><option value="landscape">Orizzontale 16:9 · YouTube</option></select></div>
-            </div>
-          </details>
+          </div>
         </div>
 
         <aside class="controls-panel panel">
@@ -98,16 +95,6 @@
 Not because they stopped caring.
 
 But because staying hurt more.</textarea>
-          <details class="sync-box mobile-collapsible" open>
-            <summary class="settings-summary"><span><strong>Testo sincronizzato</strong><small>Righe sincronizzate con la musica</small></span><b>＋</b></summary>
-            <textarea id="syncTextInput" rows="5" placeholder="Incolla qui il testo, una riga per frase o verso..."></textarea>
-            <div class="sync-actions">
-              <label><span>Durata riga</span><input id="syncDurationInput" type="number" min="0.5" max="20" step="0.5" value="4" /></label>
-              <label><span>Inizio</span><input id="syncOffsetInput" type="number" min="0" max="30" step="0.5" value="0" /></label>
-              <button id="syncApplyButton" type="button" class="button secondary">Sincronizza righe</button>
-            </div>
-            <small class="sync-help">Una riga diventa una schermata. Per ora le righe hanno durata uniforme e puoi correggerle dalla timeline.</small>
-          </details>
           <div class="screen-box">
             <div class="screen-heading"><span class="field-label">Cambio testo</span><small>Decidi tu dove cambia</small></div>
             <div class="screen-actions"><button id="screenBreakButton" type="button" class="button secondary">＋ Nuova schermata</button><label class="screen-duration"><span>Durata</span><select id="screenDurationSelect"><option value="2">2 s</option><option value="4" selected>4 s</option><option value="6">6 s</option></select></label></div>
@@ -148,8 +135,6 @@ But because staying hurt more.</textarea>
             <div></div>
           </div>
           <label class="long-duration-toggle"><input id="longDurationInput" type="checkbox" /> <span><strong>Durata lunga</strong><small>Estendi la durata del testo fino a 60 secondi</small></span></label>
-          <details class="mobile-collapsible style-section" open>
-            <summary class="settings-summary"><span><strong>Stile, firma e dettagli</strong><small>Font, posizione visiva ed effetti</small></span><b>＋</b></summary>
           <div class="signature-box">
             <div class="signature-heading"><span class="field-label">Firma</span><small>Sotto il testo</small></div>
             <input id="signatureInput" class="signature-input" type="text" maxlength="48" placeholder="Scrivi la firma, es. — Alen" value="" />
@@ -168,7 +153,6 @@ But because staying hurt more.</textarea>
             <div><label class="field-label" for="alignSelect">Allineamento</label><select id="alignSelect"><option value="center">Centrato</option><option value="left">Sinistra</option><option value="right">Destra</option></select></div>
           </div>
           <div class="effects-box"><span class="field-label">Dettagli</span><label class="check"><input id="shadowInput" type="checkbox" checked /> Ombra morbida</label><label class="check"><input id="glowInput" type="checkbox" /> Bagliore leggero</label></div>
-          </details>
           <div id="message" class="message" role="status">Carica un video per attivare l’anteprima.</div>
           <div id="exportProgress" class="export-progress" hidden aria-live="polite">
             <div class="export-progress-heading"><strong id="exportPhase">Preparazione export…</strong><span id="exportPercent">0%</span></div>
@@ -179,6 +163,6 @@ But because staying hurt more.</textarea>
       </section>
     </main>
     <video id="sourceVideo" playsinline crossorigin="anonymous"></video>
-    <script type="module" src="/app.js?v=20261206-04"></script>
+    <script type="module" src="/app.js?v=20261206-03"></script>
   </body>
 </html>
