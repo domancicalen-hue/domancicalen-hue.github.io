@@ -514,6 +514,32 @@ function insertScreenBreak() {
   if (state.loaded && !state.playing) drawStaticPreview();
 }
 
+function applySynchronizedText() {
+  const syncField = $('syncTextInput');
+  if (!syncField) return;
+  const lines = normalizeText(syncField.value)
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) {
+    setMessage('Incolla almeno una riga per creare il testo sincronizzato.', 'error');
+    return;
+  }
+  const secondsPerLine = Math.max(0.5, Math.min(20, Number($('syncDurationInput')?.value) || 4));
+  const offset = Math.max(0, Math.min(30, Number($('syncOffsetInput')?.value) || 0));
+  const marker = '\n\n⟦ SCHERMATA ⟧\n\n';
+  controls.text.value = lines.join(marker);
+  controls.startDelay.value = String(offset);
+  const totalDuration = offset + (lines.length * secondsPerLine);
+  if (totalDuration > 30) controls.longDuration.checked = true;
+  controls.duration.value = String(Math.min(60, Math.max(2, totalDuration)));
+  if (['2', '4', '6'].includes(String(secondsPerLine))) controls.screenDuration.value = String(secondsPerLine);
+  saveSettings();
+  updateLabels();
+  if (state.loaded && !state.playing) drawStaticPreview();
+  setMessage(`${lines.length} righe sincronizzate: ${secondsPerLine}s per riga. Puoi rifinire i blocchi nella timeline.`, 'good');
+}
+
 function updateLabels() {
   const screenCount = splitTextPages(normalizeText(controls.text.value)).length;
   outputs.size.textContent = `${controls.size.value}%`;
@@ -631,6 +657,7 @@ Object.values(controls).forEach((el) => {
 });
 
 $('screenBreakButton').addEventListener('click', insertScreenBreak);
+$('syncApplyButton')?.addEventListener('click', applySynchronizedText);
 controls.audio.addEventListener('change', () => {
   const file = controls.audio.files?.[0];
   if (!file) return;
@@ -1397,6 +1424,15 @@ mobileMenu?.querySelectorAll('a').forEach((link) => {
     if (label) label.textContent = 'Menu';
   });
 });
+const syncMobileSections = () => {
+  const isMobile = window.matchMedia?.('(max-width: 900px)').matches;
+  document.querySelectorAll('.mobile-collapsible').forEach((section) => {
+    if (isMobile) section.removeAttribute('open');
+    else section.setAttribute('open', '');
+  });
+};
+syncMobileSections();
+window.addEventListener('resize', syncMobileSections);
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;
