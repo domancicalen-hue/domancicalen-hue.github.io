@@ -77,6 +77,25 @@ const outputs = {
   overlayColor: $('overlayColorValue'),
   motionIntensity: $('motionIntensityValue'),
 };
+// Compatibilità con gli ingressi pubblici precedenti: alcuni controlli avanzati
+// possono non essere presenti nell'HTML di una vecchia schermata. In quel caso
+// usiamo elementi neutri non visibili invece di interrompere tutto l'avvio.
+const fallbackControl = (tag, value) => {
+  const el = document.createElement(tag);
+  el.value = String(value);
+  return el;
+};
+controls.startDelay ||= fallbackControl('input', 0);
+controls.motion ||= fallbackControl('select', 'none');
+controls.motionIntensity ||= fallbackControl('input', 0);
+controls.signatureStyle ||= fallbackControl('select', 'shadow');
+controls.signatureOutline ||= fallbackControl('input', 0.08);
+const fallbackOutput = () => ({ textContent: '' });
+outputs.startDelay ||= fallbackOutput();
+outputs.signatureOutline ||= fallbackOutput();
+outputs.motionIntensity ||= fallbackOutput();
+outputs.x ||= fallbackOutput();
+outputs.y ||= fallbackOutput();
 const fontPicker = $('fontPicker');
 const positionButtons = [...document.querySelectorAll('.position-point')];
 const xQuickInput = $('xQuickInput');
@@ -727,7 +746,7 @@ $('videoInput').addEventListener('change', (event) => {
   video.onloadedmetadata = () => activateMedia('video', video.videoWidth, video.videoHeight, file.name);
 });
 
-$('imageInput').addEventListener('change', (event) => {
+$('imageInput')?.addEventListener('change', (event) => {
   const file = event.target.files?.[0];
   if (!file) return;
   if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
