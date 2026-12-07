@@ -1397,6 +1397,14 @@ mobileMenu?.querySelectorAll('a').forEach((link) => {
     if (label) label.textContent = 'Menu';
   });
 });
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || !mobileMenu || mobileMenu.hidden) return;
+  mobileMenu.hidden = true;
+  menuToggle?.setAttribute('aria-expanded', 'false');
+  const label = menuToggle?.querySelector('span');
+  if (label) label.textContent = 'Menu';
+  menuToggle?.focus();
+});
 window.addEventListener('beforeinstallprompt', (event) => {
   event.preventDefault();
   deferredInstallPrompt = event;

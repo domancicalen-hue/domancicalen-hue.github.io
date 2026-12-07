@@ -13,17 +13,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Allura&family=Anton&family=Archivo+Black&family=Bangers&family=Bebas+Neue&family=Caveat:wght@500;600;700&family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600&family=Dancing+Script:wght@500;600;700&family=EB+Garamond:wght@500;600;700&family=Great+Vibes&family=Libre+Baskerville:wght@400;700&family=Lora:wght@500;600;700&family=Montserrat:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:wght@500;600;700&family=Raleway:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600&family=Special+Elite&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css?v=20261207-01" />
+    <link rel="stylesheet" href="/styles.css?v=20261207-02" />
   </head>
-  <body>
+  <body class="compact-editor">
     <main class="app-shell">
       <header class="topbar">
         <div class="brand-block"><img class="brand-logo" src="/brand/pouem-logos/app/pouem-studio-ui-transparent-v2.png" alt="Pou’em Studio — Words in motion" /></div>
-        <div class="top-actions"><a class="install-button sync-link" href="/sync-text.html">Sincronizza testo</a><button id="installButton" class="install-button">＋ Installa app</button><div class="status-pill" title="I video vengono elaborati direttamente nel browser"><span class="status-dot"></span> Elaborazione locale</div></div>
+        <div class="top-actions"><button id="menuToggle" class="menu-toggle" type="button" aria-expanded="false" aria-controls="mobileMenu"><span>Menu</span><b aria-hidden="true">☰</b></button><button id="installButton" class="install-button">＋ Installa app</button><div class="status-pill" title="I video vengono elaborati direttamente nel browser"><span class="status-dot"></span> Elaborazione locale</div></div>
       </header>
+      <nav id="mobileMenu" class="mobile-menu" hidden aria-label="Sezioni Pou’em Studio">
+        <a href="#mediaSection">Video</a>
+        <a href="#textSection">Testo e firma</a>
+        <a href="/sync-text.html">Sincronizza testo</a>
+        <span class="menu-disabled">Audio e atmosfere<br><small>In preparazione</small></span>
+        <span class="menu-disabled">Voce e lettura<br><small>In preparazione</small></span>
+      </nav>
 
       <section class="workspace">
-        <div class="preview-panel panel">
+        <div id="mediaSection" class="preview-panel panel">
           <div class="panel-heading">
             <div><span class="section-kicker">ANTEPRIMA</span><h2>Video</h2></div>
             <span id="videoMeta" class="muted">Nessun video caricato</span>
@@ -87,7 +94,7 @@
           </div>
         </div>
 
-        <aside class="controls-panel panel">
+        <aside id="textSection" class="controls-panel panel">
           <div class="panel-heading compact"><div><span class="section-kicker">CONTROLLI</span><h2>Testo</h2></div></div>
           <label class="field-label" for="textInput">Testo</label>
           <textarea id="textInput" rows="6" placeholder="Scrivi qui la tua poesia...">Some people leave quietly.
@@ -163,6 +170,6 @@ But because staying hurt more.</textarea>
       </section>
     </main>
     <video id="sourceVideo" playsinline crossorigin="anonymous"></video>
-    <script type="module" src="/app.js?v=20261207-01"></script>
+    <script type="module" src="/app.js?v=20261207-02"></script>
   </body>
 </html>
