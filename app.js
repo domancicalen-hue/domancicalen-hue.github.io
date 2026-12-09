@@ -883,7 +883,8 @@ function drawText(progress, overlayAlpha = 1) {
     : safeProgress;
   const text = pages[pageIndex];
   const cumulative = controls.screenMode?.value === 'cumulative';
-  const displayStart = cumulative ? Math.max(0, pageIndex + 1 - 5) : pageIndex;
+  const cumulativeMaxPages = 3;
+  const displayStart = cumulative ? Math.max(0, pageIndex + 1 - cumulativeMaxPages) : pageIndex;
   const displayPages = cumulative ? pages.slice(displayStart, pageIndex + 1) : [text];
   const isLastPage = pageIndex === pages.length - 1;
   const transition = pages.length > 1 ? Math.min(0.2, 0.45 / pageDuration) : 0;
@@ -942,15 +943,23 @@ function drawText(progress, overlayAlpha = 1) {
     ctx.restore();
   }
   const signatureHeight = signatureText && isLastPage ? signatureFontSize * 1.15 + signatureGap : 0;
-  while (fontSize > 16 && lines.length * lineHeight + signatureHeight > maxHeight) {
+  const layoutMaxHeight = cumulative
+    ? Math.max(48, canvas.height - edgePadding * 2)
+    : maxHeight;
+  while (fontSize > 16 && lines.length * lineHeight + signatureHeight > layoutMaxHeight) {
     fontSize = Math.max(16, fontSize * 0.92);
     font = `600 ${fontSize}px "${controls.font.value}", sans-serif`;
     lines = buildDisplayLines(font);
     lineHeight = fontSize * Number(controls.line.value);
   }
-  const textHeight = Math.max(lineHeight, Math.min(lines.length * lineHeight, Math.max(lineHeight, maxHeight - signatureHeight)));
+  const textHeight = Math.max(lineHeight, Math.min(lines.length * lineHeight, Math.max(lineHeight, layoutMaxHeight - signatureHeight)));
   const totalHeight = textHeight + signatureHeight;
-  let y = yCenter - totalHeight / 2;
+  // In accumulo la prima schermata deve restare ancorata in alto: se
+  // ricalcolassimo il centro a ogni ingresso, tutti i blocchi precedenti
+  // scivolerebbero verso l’alto creando una transizione sgradevole.
+  let y = cumulative
+    ? edgePadding + Math.max(8, fontSize * 0.42)
+    : yCenter - totalHeight / 2;
   const mode = controls.animation.value;
   const speed = Number(controls.speed.value);
   // La velocità modifica il ritmo, ma il testo deve comunque completarsi
