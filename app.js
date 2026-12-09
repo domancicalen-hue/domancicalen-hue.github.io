@@ -25,6 +25,7 @@ const state = {
 const controls = {
   text: $('textInput'),
   screenDuration: $('screenDurationSelect'),
+  screenMode: $('screenModeSelect'),
   font: $('fontSelect'),
   animation: $('animationSelect'),
   size: $('sizeInput'),
@@ -881,6 +882,9 @@ function drawText(progress, overlayAlpha = 1) {
       : Math.min(1, safeProgress * pages.length - pageIndex)
     : safeProgress;
   const text = pages[pageIndex];
+  const cumulative = controls.screenMode?.value === 'cumulative';
+  const displayStart = cumulative ? Math.max(0, pageIndex + 1 - 5) : pageIndex;
+  const displayPages = cumulative ? pages.slice(displayStart, pageIndex + 1) : [text];
   const isLastPage = pageIndex === pages.length - 1;
   const transition = pages.length > 1 ? Math.min(0.2, 0.45 / pageDuration) : 0;
   const pageAlpha = pages.length > 1
@@ -910,7 +914,15 @@ function drawText(progress, overlayAlpha = 1) {
   const maxHeight = Math.max(48, 2 * Math.min(yCenter - edgePadding, canvas.height - edgePadding - yCenter));
   let fontSize = requestedFontSize;
   let font = `600 ${fontSize}px "${controls.font.value}", sans-serif`;
-  let lines = wrapText(text, maxWidth, font);
+  const buildDisplayLines = (currentFont) => {
+    const result = [];
+    displayPages.forEach((pageText, blockIndex) => {
+      if (blockIndex > 0) result.push({ text: '', start: 0, end: 0, blockIndex, spacer: true });
+      wrapText(pageText, maxWidth, currentFont).forEach((line) => result.push({ ...line, blockIndex }));
+    });
+    return result;
+  };
+  let lines = buildDisplayLines(font);
   let lineHeight = fontSize * Number(controls.line.value);
   const signatureText = normalizeText(controls.signature.value).trim();
   const signatureGap = canvas.height * Number(controls.signatureGap.value) / 100;
@@ -933,7 +945,7 @@ function drawText(progress, overlayAlpha = 1) {
   while (fontSize > 16 && lines.length * lineHeight + signatureHeight > maxHeight) {
     fontSize = Math.max(16, fontSize * 0.92);
     font = `600 ${fontSize}px "${controls.font.value}", sans-serif`;
-    lines = wrapText(text, maxWidth, font);
+    lines = buildDisplayLines(font);
     lineHeight = fontSize * Number(controls.line.value);
   }
   const textHeight = Math.max(lineHeight, Math.min(lines.length * lineHeight, Math.max(lineHeight, maxHeight - signatureHeight)));
@@ -1017,7 +1029,7 @@ function drawText(progress, overlayAlpha = 1) {
   ctx.textAlign = controls.align.value;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = controls.color.value;
-  ctx.globalAlpha = alpha;
+  ctx.globalAlpha = cumulative ? 1 : alpha;
   ctx.filter = textBlur > 0 ? `blur(${textBlur}px)` : 'none';
   ctx.beginPath();
   ctx.rect(edgePadding, edgePadding, canvas.width - edgePadding * 2, canvas.height - edgePadding * 2);
@@ -1070,11 +1082,19 @@ function drawText(progress, overlayAlpha = 1) {
     }
   }
   for (const line of lines) {
+    if (line.spacer) {
+      y += lineHeight * 0.42;
+      continue;
+    }
+    const isActiveBlock = !cumulative || line.blockIndex === displayPages.length - 1;
     let count = line.text.length;
-    if (mode === 'typewriter' || mode === 'words') {
+    if (cumulative && !isActiveBlock) {
+      count = line.text.length;
+    } else if (mode === 'typewriter' || mode === 'words') {
       count = Math.max(0, Math.min(line.text.length, visibleChars - line.start));
     }
     const hasCurrentCharacter = mode === 'typewriter'
+      && isActiveBlock
       && visibleChars >= line.start
       && visibleChars < line.end
       && currentCharAlpha > 0;
@@ -1091,10 +1111,10 @@ function drawText(progress, overlayAlpha = 1) {
       const drawSegment = (segment, segmentX, segmentAlpha) => {
         if (!segment) return;
         ctx.save();
-        ctx.globalAlpha = segmentAlpha;
+        ctx.globalAlpha = cumulative && !isActiveBlock ? 1 : segmentAlpha;
         const segmentWidth = ctx.measureText(segment).width;
         const segmentCenter = segmentX + segmentWidth / 2;
-        if (textScale !== 1) {
+        if (isActiveBlock && textScale !== 1) {
           ctx.translate(segmentCenter, y + offsetY);
           ctx.scale(textScale, textScale);
           ctx.translate(-segmentCenter, -(y + offsetY));
@@ -1119,7 +1139,7 @@ function drawText(progress, overlayAlpha = 1) {
         drawSegment(stable, visualX, alpha);
         drawSegment(current, visualX + ctx.measureText(stable).width, alpha * currentCharAlpha);
       } else {
-        drawSegment(visibleLine, visualX, alpha);
+        drawSegment(visibleLine, visualX, isActiveBlock ? alpha : 1);
       }
       ctx.textAlign = controls.align.value;
     }
