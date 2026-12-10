@@ -122,7 +122,7 @@ let deferredInstallPrompt = null;
 let ffmpegInstance = null;
 let ffmpegLoadPromise = null;
 const MP4_TIMEOUT_MS = 120000;
-let lastTextSelection = { start: 0, end: 0 };
+let lastTextSelection = { start: null, end: null };
 const exportProgressUi = {
   panel: $('exportProgress'),
   phase: $('exportPhase'),
@@ -496,12 +496,13 @@ function renderScreenTimeline() {
 function insertScreenBreak() {
   const field = controls.text;
   const fieldIsActive = document.activeElement === field;
+  const hasSavedSelection = Number.isFinite(lastTextSelection.start);
   const start = fieldIsActive
-    ? (field.selectionStart ?? lastTextSelection.start ?? field.value.length)
-    : Math.min(lastTextSelection.start ?? field.value.length, field.value.length);
+    ? (field.selectionStart ?? (hasSavedSelection ? lastTextSelection.start : field.value.length))
+    : Math.min(hasSavedSelection ? lastTextSelection.start : field.value.length, field.value.length);
   const end = fieldIsActive
     ? (field.selectionEnd ?? start)
-    : Math.min(lastTextSelection.end ?? start, field.value.length);
+    : Math.min(hasSavedSelection ? lastTextSelection.end : start, field.value.length);
   const before = field.value.slice(0, start).replace(/\s*$/, '');
   const after = field.value.slice(end).replace(/^\s*/, '');
   field.value = `${before}\n\n⟦ SCHERMATA ⟧\n\n${after}`;
@@ -622,6 +623,13 @@ Object.values(controls).forEach((el) => {
       end: controls.text.selectionEnd ?? controls.text.selectionStart ?? controls.text.value.length,
     };
   });
+});
+document.addEventListener('selectionchange', () => {
+  if (document.activeElement !== controls.text) return;
+  lastTextSelection = {
+    start: controls.text.selectionStart ?? controls.text.value.length,
+    end: controls.text.selectionEnd ?? controls.text.selectionStart ?? controls.text.value.length,
+  };
 });
 
 // Aggiornamento diretto per gli slider temporali: su alcuni touchscreen
